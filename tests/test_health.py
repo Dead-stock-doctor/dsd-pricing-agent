@@ -25,7 +25,8 @@ def test_fixture_matches_brief():
     assert (b.category, b.units, b.unit_cost, b.list_price, b.price, b.floor_price, b.hours_to_expiry) == \
         ("dairy", 40, 38, 60, 60, 30, 10)
     assert (lim.floor_price, lim.max_cut, lim.auto_max_cut, lim.step) == (38, 0.5, 0.3, 0.05)
-    assert len(t.stock) == 8 and t.lessons == [] and t.posteriors == {}
+    assert len(t.stock) == 7 and t.lessons == [] and t.posteriors == {}
+    assert b.sku not in {s.sku for s in t.stock}  # D38: the batch is only in task.batch
 
 
 def test_a2a_returns_valid_proposal():

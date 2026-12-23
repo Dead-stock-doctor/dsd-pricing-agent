@@ -14,7 +14,6 @@
     "hours_to_expiry": 10.0
   },
   "stock": [
-    {"sku": "MILK-1L", "name": "Toned milk 1 L", "category": "dairy", "units": 40, "price": 60.0},
     {"sku": "CURD-400", "name": "Curd 400 g", "category": "dairy", "units": 22, "price": 45.0},
     {"sku": "BREAD-WHT", "name": "White bread 400 g", "category": "bakery", "units": 25, "price": 45.0},
     {"sku": "BUNS-6", "name": "Pav buns (6)", "category": "bakery", "units": 14, "price": 35.0},
