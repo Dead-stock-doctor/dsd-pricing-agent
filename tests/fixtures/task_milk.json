@@ -1,0 +1,27 @@
+{
+  "run_id": "run-demo-0001",
+  "batch": {
+    "batch_id": "B-MILK-001",
+    "sku": "MILK-1L",
+    "name": "Toned milk 1 L",
+    "category": "dairy",
+    "units": 40,
+    "unit_cost": 38.0,
+    "list_price": 60.0,
+    "price": 60.0,
+    "floor_price": 30.0,
+    "expires_at": "2026-01-02T08:00:00Z",
+    "hours_to_expiry": 10.0
+  },
+  "stock": [
+    {"sku": "MILK-1L", "name": "Toned milk 1 L", "category": "dairy", "units": 40, "price": 60.0},
+    {"sku": "BREAD-WHT", "name": "White bread 400 g", "category": "bakery", "units": 25, "price": 45.0},
+    {"sku": "OATS-500", "name": "Rolled oats 500 g", "category": "pantry", "units": 18, "price": 120.0},
+    {"sku": "BANANA-6", "name": "Bananas (6)", "category": "produce", "units": 30, "price": 50.0},
+    {"sku": "COCOA-100", "name": "Cocoa powder 100 g", "category": "pantry", "units": 0, "price": 90.0}
+  ],
+  "context": {"sim_day": 1, "hour": 22, "weather": "clear", "event": null, "is_payday": false},
+  "lessons": [],
+  "posteriors": {},
+  "limits": {"floor_price": 38.0, "max_cut": 0.5, "auto_max_cut": 0.3, "step": 0.05}
+}
