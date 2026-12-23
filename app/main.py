@@ -1,15 +1,15 @@
-"""pricing_agent (C, :8201): Shelf-Price bandit (A2A agent, no LLM). Stub: endpoints answer 501 until C builds them."""
+"""pricing_agent (C, :8201): Shelf-Price bandit (A2A agent, no LLM)."""
 from fastapi import FastAPI, Response
-from fastapi.responses import JSONResponse
 
 from dsd_contracts import AgentTask, Proposal
 
-SERVICE, OWNER = "pricing_agent", "C"
-app = FastAPI(title="pricing_agent", description="Shelf-Price bandit (A2A agent, no LLM)")
+from .bandit import propose
+from .logging_setup import setup_logging
+from .settings import settings
 
-
-def todo() -> JSONResponse:
-    return JSONResponse(status_code=501, content={"todo": OWNER})
+SERVICE = "pricing_agent"
+log = setup_logging(SERVICE, settings.log_level)
+app = FastAPI(title=SERVICE, description="Shelf-Price bandit (A2A agent, no LLM)")
 
 
 @app.get("/health")
@@ -17,6 +17,11 @@ async def health() -> dict:
     return {"service": SERVICE, "status": "ok"}
 
 
-@app.post("/a2a/tasks", response_model=Proposal, status_code=200, responses={204: {"description": "No proposal"}})
+@app.post("/a2a/tasks", response_model=Proposal, responses={204: {"description": "No eligible arm"}})
 async def a2a_task(task: AgentTask):
-    return Response(status_code=204)  # TODO (C): propose
+    p = propose(task)
+    if p is None:
+        log.info("no eligible arm", extra={"run_id": task.run_id})
+        return Response(status_code=204)
+    log.info(f"proposal {p.batch_id} discount={p.discount} price={p.price}", extra={"run_id": task.run_id})
+    return p

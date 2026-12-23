@@ -1,0 +1,85 @@
+"""Contextual Thompson-sampling bandit for shelf markdowns. Pure functions, no I/O, no LLM."""
+import hashlib
+from dataclasses import dataclass
+
+import numpy as np
+
+from dsd_contracts import ARMS, AgentTask, Beta, Guardrails, Lesson, Proposal, expiry_bucket, posterior_key
+
+LESSON_NUDGE = 2.0  # alpha += LESSON_NUDGE * mean(lesson)  (starting value)
+NUDGING_STATUSES = {"active", "pinned"}
+ARM_TOL = 1e-9
+
+
+def arm_price(list_price: float, arm: float) -> float:
+    return round(list_price * (1 - arm), 2)
+
+
+def eligible_arms(list_price: float, limits: Guardrails) -> list[float]:
+    return [a for a in ARMS
+            if a <= limits.max_cut + ARM_TOL and list_price * (1 - a) >= limits.floor_price - ARM_TOL]
+
+
+def lesson_mean(lesson: Lesson) -> float:
+    return lesson.alpha / (lesson.alpha + lesson.beta)
+
+
+def arm_params(arms: list[float], category: str, bucket: str, posteriors: dict[str, Beta],
+               lessons: list[Lesson]) -> tuple[dict[float, tuple[float, float]], dict[float, list[str]]]:
+    """Per-arm (alpha, beta) after lesson nudges, and which lessons nudged each arm."""
+    params = {}
+    for a in arms:
+        b = posteriors.get(posterior_key(category, bucket, a), Beta())
+        params[a] = (b.alpha, b.beta)
+    nudged_by: dict[float, list[str]] = {a: [] for a in arms}
+    for lesson in lessons:
+        if lesson.status not in NUDGING_STATUSES or lesson.suggested_discount is None:
+            continue
+        for a in arms:
+            if abs(lesson.suggested_discount - a) <= ARM_TOL:
+                al, be = params[a]
+                params[a] = (al + LESSON_NUDGE * lesson_mean(lesson), be)
+                nudged_by[a].append(lesson.lesson_id)
+    return params, nudged_by
+
+
+def seed_for(run_id: str) -> int:
+    return int.from_bytes(hashlib.sha256(run_id.encode()).digest()[:8], "big")
+
+
+@dataclass(frozen=True)
+class Choice:
+    arm: float
+    sample: float
+    mean: float
+
+
+def choose(params: dict[float, tuple[float, float]], units: int, list_price: float, seed: int) -> Choice:
+    rng = np.random.default_rng(seed)
+    best, best_score = None, -1.0
+    for a in sorted(params):  # fixed order keeps sampling deterministic
+        al, be = params[a]
+        p = float(rng.beta(al, be))
+        score = p * units * list_price * (1 - a)
+        if score > best_score:
+            best_score, best = score, Choice(a, p, al / (al + be))
+    assert best is not None
+    return best
+
+
+def propose(task: AgentTask) -> Proposal | None:
+    b, limits = task.batch, task.limits
+    arms = eligible_arms(b.list_price, limits)
+    if not arms:
+        return None
+    bucket = expiry_bucket(b.hours_to_expiry)
+    params, nudged_by = arm_params(arms, b.category, bucket, task.posteriors, task.lessons)
+    c = choose(params, b.units, b.list_price, seed_for(task.run_id))
+    price = max(arm_price(b.list_price, c.arm), limits.floor_price)
+    lesson_ids = nudged_by[c.arm]
+    why = f", nudged by lesson {', '.join(lesson_ids)}" if lesson_ids else ""
+    rationale = (f"Mark down {round(c.arm * 100)}% to Rs {price:.2f}: {b.category} with {bucket}h to expiry, "
+                 f"posterior mean sell-through {c.mean:.2f} (sampled {c.sample:.2f}){why}.")
+    return Proposal(agent="shelf_price", batch_id=b.batch_id, action="markdown", price=price, discount=c.arm,
+                    expected_recovery=round(c.mean * b.units * price, 2), confidence=round(c.mean, 4),
+                    rationale=rationale, lesson_ids=lesson_ids)

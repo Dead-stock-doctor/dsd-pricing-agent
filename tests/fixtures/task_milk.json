@@ -15,10 +15,13 @@
   },
   "stock": [
     {"sku": "MILK-1L", "name": "Toned milk 1 L", "category": "dairy", "units": 40, "price": 60.0},
+    {"sku": "CURD-400", "name": "Curd 400 g", "category": "dairy", "units": 22, "price": 45.0},
     {"sku": "BREAD-WHT", "name": "White bread 400 g", "category": "bakery", "units": 25, "price": 45.0},
+    {"sku": "BUNS-6", "name": "Pav buns (6)", "category": "bakery", "units": 14, "price": 35.0},
     {"sku": "OATS-500", "name": "Rolled oats 500 g", "category": "pantry", "units": 18, "price": 120.0},
+    {"sku": "COCOA-100", "name": "Cocoa powder 100 g", "category": "pantry", "units": 0, "price": 90.0},
     {"sku": "BANANA-6", "name": "Bananas (6)", "category": "produce", "units": 30, "price": 50.0},
-    {"sku": "COCOA-100", "name": "Cocoa powder 100 g", "category": "pantry", "units": 0, "price": 90.0}
+    {"sku": "SPINACH", "name": "Spinach bunch", "category": "produce", "units": 12, "price": 30.0}
   ],
   "context": {"sim_day": 1, "hour": 22, "weather": "clear", "event": null, "is_payday": false},
   "lessons": [],
