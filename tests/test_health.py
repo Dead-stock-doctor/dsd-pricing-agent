@@ -32,5 +32,5 @@ def test_a2a_returns_valid_proposal():
     r = client.post("/a2a/tasks", json=FIXTURE)
     p = Proposal.model_validate(r.json())
     assert r.status_code == 200 and p.agent == "shelf_price" and p.action == "markdown"
-    assert p.price >= FIXTURE["limits"]["floor_price"]
+    assert p.price >= FIXTURE["limits"]["floor_price"] and p.discount <= 0.5
     assert abs(p.discount - (1 - p.price / 60)) < 1e-9
