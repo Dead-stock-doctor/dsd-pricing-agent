@@ -19,6 +19,9 @@ def task(**over) -> AgentTask:
     return AgentTask.model_validate(FIXTURE).model_copy(update=over)
 
 
+FIXTURE_BATCH = AgentTask.model_validate(FIXTURE).batch
+
+
 def lesson(arm, status="active", a=4.0, b=1.0, lid="L1"):
     return Lesson(lesson_id=lid, situation="s", advice="a", suggested_discount=arm, alpha=a, beta=b, status=status)
 
@@ -43,6 +46,14 @@ def test_posterior_default_and_nudge():
 def test_same_task_twice_identical():
     assert B.propose(task()) == B.propose(task())
     assert client.post("/a2a/tasks", json=FIXTURE).json() == client.post("/a2a/tasks", json=FIXTURE).json()
+
+
+def test_seed_ignores_run_id_but_not_the_decision():
+    """Two runs of the same simulated day get the same draws; another batch or hour gets new ones."""
+    assert B.seed_for(task(run_id="d1h21-B-MILK-001-aaaa")) == B.seed_for(task(run_id="d1h21-B-MILK-001-bbbb"))
+    other_hour = task(context=task().context.model_copy(update={"hour": 15}))
+    other_batch = task(batch=FIXTURE_BATCH.model_copy(update={"batch_id": "B-MILK-002"}))
+    assert len({B.seed_for(task()), B.seed_for(other_hour), B.seed_for(other_batch)}) == 3
 
 
 def test_fixture_proposal():
@@ -82,7 +93,8 @@ def test_property_200_random_tasks():
 
 def test_lesson_raises_03_arm_frequency():
     def freq(lessons, n=1000):
-        c = Counter(B.propose(task(run_id=f"stat-{i}", lessons=lessons)).discount for i in range(n))
+        c = Counter(B.propose(task(batch=FIXTURE_BATCH.model_copy(update={"batch_id": f"stat-{i}"}),
+                                   lessons=lessons)).discount for i in range(n))
         return c[0.3] / n
 
     base, nudged = freq([]), freq([lesson(0.3, a=8, b=2)])

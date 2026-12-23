@@ -43,8 +43,11 @@ def arm_params(arms: list[float], category: str, bucket: str, posteriors: dict[s
     return params, nudged_by
 
 
-def seed_for(run_id: str) -> int:
-    return int.from_bytes(hashlib.sha256(run_id.encode()).digest()[:8], "big")
+def seed_for(task: AgentTask) -> int:
+    """From the decision itself (batch, simulated day and hour), not run_id: the orchestrator's run_id carries a
+    random event id, so two runs of the same day would sample differently and could not be compared."""
+    key = f"{task.batch.batch_id}:{task.context.sim_day}:{task.context.hour}"
+    return int.from_bytes(hashlib.sha256(key.encode()).digest()[:8], "big")
 
 
 @dataclass(frozen=True)
@@ -74,7 +77,7 @@ def propose(task: AgentTask) -> Proposal | None:
         return None
     bucket = expiry_bucket(b.hours_to_expiry)
     params, nudged_by = arm_params(arms, b.category, bucket, task.posteriors, task.lessons)
-    c = choose(params, b.units, b.list_price, seed_for(task.run_id))
+    c = choose(params, b.units, b.list_price, seed_for(task))
     price = max(arm_price(b.list_price, c.arm), limits.floor_price)
     lesson_ids = nudged_by[c.arm]
     why = f", nudged by lesson {', '.join(lesson_ids)}" if lesson_ids else ""
