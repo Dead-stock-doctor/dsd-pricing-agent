@@ -82,7 +82,7 @@ def propose(task: AgentTask) -> Proposal | None:
     lesson_ids = nudged_by[c.arm]
     why = f", nudged by lesson {', '.join(lesson_ids)}" if lesson_ids else ""
     rationale = (f"Mark down {round(c.arm * 100)}% to Rs {price:.2f}: {b.category} with {bucket}h to expiry, "
-                 f"posterior mean sell-through {c.mean:.2f} (sampled {c.sample:.2f}){why}.")
+                 f"posterior mean {c.mean:.2f} (sampled {c.sample:.2f}){why}.")
     return Proposal(agent="shelf_price", batch_id=b.batch_id, action="markdown", price=price, discount=c.arm,
                     expected_recovery=round(c.mean * b.units * price, 2), confidence=round(c.mean, 4),
                     rationale=rationale, lesson_ids=lesson_ids)
