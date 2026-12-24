@@ -7,6 +7,10 @@ class Settings(BaseSettings):
 
     env: str = "dev"
     log_level: str = "INFO"
+    # How an arm's sampled posterior p is ranked. "best": p alone, because since D41 p is how often that discount was
+    # the best one by replay, so the price is already inside it. "revenue": p x price, for POSTERIOR_UPDATE=sell_through
+    # in learning, where p is a sell-through rate.
+    bandit_score: str = "best"
 
 
 settings = Settings()

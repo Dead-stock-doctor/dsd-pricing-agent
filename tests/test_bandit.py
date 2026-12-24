@@ -107,3 +107,16 @@ def test_response_time_under_200ms():
     for _ in range(20):
         client.post("/a2a/tasks", json=FIXTURE)
     assert (time.perf_counter() - t0) / 20 < 0.2
+
+
+def test_best_arm_posteriors_are_not_weighed_by_price_again():
+    """0% was best 45% of the time and 30% was best 55%: "best" picks 30%; p x price would pick 0%."""
+    from app.bandit import choose
+    params = {0.0: (450.0, 550.0), 0.3: (550.0, 450.0)}          # tight posteriors, so draws stay near the means
+    assert choose(params, 40, 60.0, seed=1, score_by="best").arm == 0.3
+    assert choose(params, 40, 60.0, seed=1, score_by="revenue").arm == 0.0
+
+
+def test_default_scoring_is_best():
+    from app.settings import settings
+    assert settings.bandit_score == "best"
