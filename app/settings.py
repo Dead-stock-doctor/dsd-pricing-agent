@@ -11,6 +11,8 @@ class Settings(BaseSettings):
     # the best one by replay, so the price is already inside it. "revenue": p x price, for POSTERIOR_UPDATE=sell_through
     # in learning, where p is a sell-through rate.
     bandit_score: str = "best"
+    memory_url: str = "http://memory:8005"  # sell-through rates (st: keys) for expected_recovery
+    rates_timeout_s: float = 1.0
 
 
 settings = Settings()

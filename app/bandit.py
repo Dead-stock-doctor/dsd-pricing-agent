@@ -77,7 +77,9 @@ def choose(params: dict[float, tuple[float, float]], units: int, list_price: flo
     return best
 
 
-def propose(task: AgentTask) -> Proposal | None:
+def propose(task: AgentTask, sell_through: dict[float, float] | None = None) -> Proposal | None:
+    """sell_through: {arm: share of the batch that sells there}, learnt by replay; it makes expected_recovery a rupee
+    forecast. Without it the posterior mean stands in (since D41 that is how often the arm was best)."""
     b, limits = task.batch, task.limits
     arms = eligible_arms(b.list_price, limits)
     if not arms:
@@ -88,8 +90,11 @@ def propose(task: AgentTask) -> Proposal | None:
     price = max(arm_price(b.list_price, c.arm), limits.floor_price)
     lesson_ids = nudged_by[c.arm]
     why = f", nudged by lesson {', '.join(lesson_ids)}" if lesson_ids else ""
+    rate = (sell_through or {}).get(c.arm)
+    sells = f", expected to sell {rate:.0%}" if rate is not None else ""
     rationale = (f"Mark down {round(c.arm * 100)}% to Rs {price:.2f}: {b.category} with {bucket}h to expiry, "
-                 f"posterior mean {c.mean:.2f} (sampled {c.sample:.2f}){why}.")
+                 f"posterior mean {c.mean:.2f} (sampled {c.sample:.2f}){sells}{why}.")
     return Proposal(agent="shelf_price", batch_id=b.batch_id, action="markdown", price=price, discount=c.arm,
-                    expected_recovery=round(c.mean * b.units * price, 2), confidence=round(c.mean, 4),
+                    expected_recovery=round((c.mean if rate is None else rate) * b.units * price, 2),
+                    confidence=round(c.mean, 4),
                     rationale=rationale, lesson_ids=lesson_ids)
