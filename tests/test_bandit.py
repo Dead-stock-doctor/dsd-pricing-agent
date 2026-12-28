@@ -107,3 +107,41 @@ def test_response_time_under_200ms():
     for _ in range(20):
         client.post("/a2a/tasks", json=FIXTURE)
     assert (time.perf_counter() - t0) / 20 < 0.2
+
+
+def test_best_arm_posteriors_are_not_weighed_by_price_again():
+    """0% was best 45% of the time and 30% was best 55%: "best" picks 30%; p x price would pick 0%."""
+    from app.bandit import choose
+    params = {0.0: (450.0, 550.0), 0.3: (550.0, 450.0)}          # tight posteriors, so draws stay near the means
+    assert choose(params, 40, 60.0, seed=1, score_by="best").arm == 0.3
+    assert choose(params, 40, 60.0, seed=1, score_by="revenue").arm == 0.0
+
+
+def test_default_scoring_is_best():
+    from app.settings import settings
+    assert settings.bandit_score == "best"
+
+
+def test_expected_recovery_uses_the_learnt_sell_through_rate():
+    from app.bandit import propose
+    task = AgentTask.model_validate(FIXTURE)
+    base = propose(task)
+    rated = propose(task, {a: 0.8 for a in ARMS})                 # same seed, same arm; only the forecast changes
+    assert rated.discount == base.discount and rated.price == base.price
+    assert rated.expected_recovery == round(0.8 * task.batch.units * rated.price, 2)
+    assert "expected to sell 80%" in rated.rationale
+
+
+async def test_rates_fall_back_quietly_when_memory_is_down(monkeypatch):
+    import httpx
+    import respx
+
+    from app import rates
+    from app.settings import settings
+    monkeypatch.setattr(settings, "memory_url", "http://memory")
+    with respx.mock:
+        respx.get("http://memory/posteriors").mock(side_effect=httpx.ConnectError("down"))
+        assert await rates.sell_through("dairy", "6-12", [0.0, 0.1]) == {}
+        respx.get("http://memory/posteriors").mock(return_value=httpx.Response(200, json={
+            "st:dairy:6-12:10": {"alpha": 3.0, "beta": 1.0}}))
+        assert await rates.sell_through("dairy", "6-12", [0.0, 0.1]) == {0.1: 0.75}

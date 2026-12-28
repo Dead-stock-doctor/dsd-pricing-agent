@@ -1,8 +1,9 @@
 """pricing_agent (C, :8201): Shelf-Price bandit (A2A agent, no LLM)."""
 from fastapi import FastAPI, Response
 
-from dsd_contracts import AgentTask, Proposal
+from dsd_contracts import ARMS, AgentTask, Proposal, expiry_bucket
 
+from . import rates
 from .bandit import propose
 from .logging_setup import setup_logging
 from .settings import settings
@@ -19,7 +20,8 @@ async def health() -> dict:
 
 @app.post("/a2a/tasks", response_model=Proposal, responses={204: {"description": "No eligible arm"}})
 async def a2a_task(task: AgentTask):
-    p = propose(task)
+    rates_by_arm = await rates.sell_through(task.batch.category, expiry_bucket(task.batch.hours_to_expiry), list(ARMS))
+    p = propose(task, rates_by_arm)
     if p is None:
         log.info("no eligible arm", extra={"run_id": task.run_id})
         return Response(status_code=204)

@@ -6,6 +6,8 @@ import numpy as np
 
 from dsd_contracts import ARMS, AgentTask, Beta, Guardrails, Lesson, Proposal, expiry_bucket, posterior_key
 
+from .settings import settings
+
 LESSON_NUDGE = 2.0  # alpha += LESSON_NUDGE * mean(lesson)  (starting value)
 NUDGING_STATUSES = {"active", "pinned"}
 ARM_TOL = 1e-9
@@ -57,20 +59,27 @@ class Choice:
     mean: float
 
 
-def choose(params: dict[float, tuple[float, float]], units: int, list_price: float, seed: int) -> Choice:
+def choose(params: dict[float, tuple[float, float]], units: int, list_price: float, seed: int,
+           score_by: str | None = None) -> Choice:
+    """Thompson sampling: one draw per arm, the highest score wins. With "best" (default) the score is the draw itself:
+    since D41 the posterior says how often the arm was the best by replay, so multiplying by price counted the price
+    twice and favoured 0%. "revenue" keeps p x price for sell-through posteriors."""
     rng = np.random.default_rng(seed)
     best, best_score = None, -1.0
+    revenue = (score_by or settings.bandit_score) == "revenue"
     for a in sorted(params):  # fixed order keeps sampling deterministic
         al, be = params[a]
         p = float(rng.beta(al, be))
-        score = p * units * list_price * (1 - a)
+        score = p * units * list_price * (1 - a) if revenue else p
         if score > best_score:
             best_score, best = score, Choice(a, p, al / (al + be))
     assert best is not None
     return best
 
 
-def propose(task: AgentTask) -> Proposal | None:
+def propose(task: AgentTask, sell_through: dict[float, float] | None = None) -> Proposal | None:
+    """sell_through: {arm: share of the batch that sells there}, learnt by replay; it makes expected_recovery a rupee
+    forecast. Without it the posterior mean stands in (since D41 that is how often the arm was best)."""
     b, limits = task.batch, task.limits
     arms = eligible_arms(b.list_price, limits)
     if not arms:
@@ -81,8 +90,11 @@ def propose(task: AgentTask) -> Proposal | None:
     price = max(arm_price(b.list_price, c.arm), limits.floor_price)
     lesson_ids = nudged_by[c.arm]
     why = f", nudged by lesson {', '.join(lesson_ids)}" if lesson_ids else ""
+    rate = (sell_through or {}).get(c.arm)
+    sells = f", expected to sell {rate:.0%}" if rate is not None else ""
     rationale = (f"Mark down {round(c.arm * 100)}% to Rs {price:.2f}: {b.category} with {bucket}h to expiry, "
-                 f"posterior mean {c.mean:.2f} (sampled {c.sample:.2f}){why}.")
+                 f"posterior mean {c.mean:.2f} (sampled {c.sample:.2f}){sells}{why}.")
     return Proposal(agent="shelf_price", batch_id=b.batch_id, action="markdown", price=price, discount=c.arm,
-                    expected_recovery=round(c.mean * b.units * price, 2), confidence=round(c.mean, 4),
+                    expected_recovery=round((c.mean if rate is None else rate) * b.units * price, 2),
+                    confidence=round(c.mean, 4),
                     rationale=rationale, lesson_ids=lesson_ids)
