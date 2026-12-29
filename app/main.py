@@ -1,6 +1,7 @@
 """pricing_agent (C, :8201): Shelf-Price bandit (A2A agent, no LLM)."""
 from fastapi import FastAPI, Response
 
+from dsd_common.metrics import instrument
 from dsd_contracts import ARMS, AgentTask, Proposal, expiry_bucket
 
 from . import rates
@@ -11,6 +12,7 @@ from .settings import settings
 SERVICE = "pricing_agent"
 log = setup_logging(SERVICE, settings.log_level)
 app = FastAPI(title=SERVICE, description="Shelf-Price bandit (A2A agent, no LLM)")
+instrument(app)
 
 
 @app.get("/health")
