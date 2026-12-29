@@ -4,6 +4,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
+from dsd_common.clock import OPEN_HOUR
 from dsd_contracts import ARMS, AgentTask, Beta, Guardrails, Lesson, Proposal, expiry_bucket, posterior_key
 
 from .settings import settings
@@ -20,6 +21,19 @@ def arm_price(list_price: float, arm: float) -> float:
 def eligible_arms(list_price: float, limits: Guardrails) -> list[float]:
     return [a for a in ARMS
             if a <= limits.max_cut + ARM_TOL and list_price * (1 - a) >= limits.floor_price - ARM_TOL]
+
+
+def sells_tomorrow(hours_to_expiry: float, hour: int) -> bool:
+    """True when the batch is still good after the store opens tomorrow, so units left tonight are not wasted yet."""
+    return hours_to_expiry > 24 - hour + OPEN_HOUR
+
+
+def hold_back(arms: list[float], hours_to_expiry: float, hour: int, max_cut: float) -> list[float]:
+    """Before a batch's last selling day, drop the arms deeper than max_cut: a unit sold cheaply today may be one that
+    would have sold for more tomorrow, and learning cannot see that because it judges the last day only (D32)."""
+    if max_cut >= 1 or not sells_tomorrow(hours_to_expiry, hour):
+        return arms
+    return [a for a in arms if a <= max_cut + ARM_TOL]
 
 
 def lesson_mean(lesson: Lesson) -> float:
@@ -81,7 +95,8 @@ def propose(task: AgentTask, sell_through: dict[float, float] | None = None) -> 
     """sell_through: {arm: share of the batch that sells there}, learnt by replay; it makes expected_recovery a rupee
     forecast. Without it the posterior mean stands in (since D41 that is how often the arm was best)."""
     b, limits = task.batch, task.limits
-    arms = eligible_arms(b.list_price, limits)
+    arms = hold_back(eligible_arms(b.list_price, limits), b.hours_to_expiry, task.context.hour,
+                     settings.hold_back_max_cut)
     if not arms:
         return None
     bucket = expiry_bucket(b.hours_to_expiry)

@@ -145,3 +145,29 @@ async def test_rates_fall_back_quietly_when_memory_is_down(monkeypatch):
         respx.get("http://memory/posteriors").mock(return_value=httpx.Response(200, json={
             "st:dairy:6-12:10": {"alpha": 3.0, "beta": 1.0}}))
         assert await rates.sell_through("dairy", "6-12", [0.0, 0.1]) == {0.1: 0.75}
+
+
+def test_sells_tomorrow_depends_on_the_next_opening():
+    assert not B.sells_tomorrow(10, hour=11)       # expires tonight
+    assert not B.sells_tomorrow(21, hour=11)       # expires at 8:00 tomorrow, just as the store opens
+    assert B.sells_tomorrow(22, hour=11)
+    assert B.sells_tomorrow(12, hour=21)
+
+
+def test_hold_back_only_limits_batches_that_sell_again_tomorrow():
+    arms = [0.0, 0.1, 0.2, 0.3]
+    assert B.hold_back(arms, 30, 11, max_cut=0.1) == [0.0, 0.1]
+    assert B.hold_back(arms, 30, 11, max_cut=0.0) == [0.0]
+    assert B.hold_back(arms, 10, 11, max_cut=0.1) == arms   # last day: every arm stays
+    assert B.hold_back(arms, 30, 11, max_cut=1.0) == arms   # off
+
+
+def test_hold_back_is_on_by_default_and_works_through_propose(monkeypatch):
+    from app.settings import Settings, settings
+    assert Settings(_env_file=None).hold_back_max_cut == 0.1
+    tasks = [task(batch=FIXTURE_BATCH.model_copy(update={"batch_id": f"hold-{i}", "hours_to_expiry": 40.0}))
+             for i in range(50)]
+    monkeypatch.setattr(settings, "hold_back_max_cut", 1.0)
+    assert max(B.propose(t).discount for t in tasks) > 0.1
+    monkeypatch.setattr(settings, "hold_back_max_cut", 0.1)
+    assert max(B.propose(t).discount for t in tasks) == 0.1
