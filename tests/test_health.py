@@ -35,3 +35,11 @@ def test_a2a_returns_valid_proposal():
     assert r.status_code == 200 and p.agent == "shelf_price" and p.action == "markdown"
     assert p.price >= FIXTURE["limits"]["floor_price"] and p.discount <= 0.5
     assert abs(p.discount - (1 - p.price / 60)) < 1e-9
+
+
+def test_metrics_endpoint():
+    """D61: every service serves Prometheus metrics at /metrics."""
+    from fastapi.testclient import TestClient as _Client
+
+    r = _Client(app).get("/metrics")
+    assert r.status_code == 200 and "dsd_llm_calls_total" in r.text
