@@ -1,3 +1,34 @@
+<!-- repo-header -->
+# dsd-pricing-agent
+
+Part of Dead Stock Doctor: the whole system, its docs and how to run it are in [dead-stock-doctor/dsd-platform](https://github.com/dead-stock-doctor/dsd-platform).
+
+- **Owner:** Person C, team `@dead-stock-doctor/team-ai`
+- **Port:** 8201
+- **Image:** `ghcr.io/dead-stock-doctor/dsd-pricing-agent:<git sha>` (and `:main`)
+
+## Endpoints
+
+- `POST /a2a/tasks`
+- `GET /health`
+
+## Run
+
+```sh
+docker build -t dsd-pricing-agent . && docker run --env-file .env -p 8201:8201 dsd-pricing-agent
+# or the whole system: see dsd-platform (make clone-all && make up)
+```
+
+## Test
+
+```sh
+uv sync
+uv run ruff check .
+uv run pytest -q
+```
+
+<!-- /repo-header -->
+
 # pricing_agent
 
 Shelf-Price bandit: contextual Thompson sampling, **no LLM**. Maths in `app/bandit.py` (pure functions).
