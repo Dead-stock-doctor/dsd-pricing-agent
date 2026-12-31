@@ -3,6 +3,14 @@
 
 Part of Dead Stock Doctor: the whole system, its docs and how to run it are in [dead-stock-doctor/dsd-platform](https://github.com/dead-stock-doctor/dsd-platform).
 
+**In short:**
+
+- The shelf-price agent: picks a markdown for a flagged batch with Thompson sampling.
+- Its posteriors are updated every night from learning's replay (regret per discount).
+- Holds back deep cuts while a batch can still sell tomorrow (`HOLD_BACK_MAX_CUT`, D48).
+- Proposes only; inventory's guardrails decide.
+- No language model needed.
+
 - **Owner:** Person C, team `@dead-stock-doctor/team-ai`
 - **Port:** 8201
 - **Image:** `ghcr.io/dead-stock-doctor/dsd-pricing-agent:<git sha>` (and `:main`)
